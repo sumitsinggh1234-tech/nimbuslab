@@ -60,3 +60,19 @@ test('queued concurrent requests cannot exceed capacity',async()=>{
  expect(await q('select * from host_stats where used_cpu>24 or used_ram>32')).toHaveLength(0)
 })
 test('millisecond aggregation',()=>expect(bill([vm],Array.from({length:1000},(_,i)=>event(i,'Running',i*10)),10000).total).toBe(.02))
+test('packing logs moves, snapshots and savings',async()=>{
+ await create();await move((await create()).id)
+ expect((await q('select rpc_consolidate_hosts() result'))[0].result).toEqual({moves:1,saved:3})
+ expect((await q('select * from utilization_snapshots order by id desc limit 4')).filter(h=>h.cpu>0)).toHaveLength(1)
+})
+test('idle keeps host-1',async()=>{
+ await q('select rpc_consolidate_hosts()')
+ expect(await q("select id from hosts where status='Online'")).toEqual([{id:'host-1'}])
+})
+test('group evaluation launches one above threshold',async()=>{
+ const spec={name:'pool',tenant_id:a,threshold:10,vcpu:2,ram_gb:1,os_image:s.images[0]}
+ const g=(await q("select * from rpc_group('"+JSON.stringify(spec)+"')"))[0]
+ const evaluate=async()=>(await q("select rpc_evaluate('"+g.id+"') result"))[0].result
+ expect((await evaluate()).launched).toBeNull()
+ await create(12);expect((await evaluate()).launched).toMatch(/^pool-/)
+})
