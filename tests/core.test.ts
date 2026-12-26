@@ -165,3 +165,35 @@ test("group evaluation launches one above threshold", async () => {
   await create(12);
   expect((await evaluate()).launched).toMatch(/^pool-/);
 });
+import { displaySplit, round2 } from "../lib/billing";
+test("display components add up without raw rounding drift", () => {
+  for (let ms = 1; ms < 3600000; ms += 391) {
+    const x = bill([vm], [event(0)], ms),
+      display = displaySplit(x);
+    expect(round2(display.cpu + display.ram)).toBe(x.total);
+  }
+});
+test("migrating does not interrupt metering", () => {
+  const meter = bill(
+    [vm],
+    [
+      event(0),
+      { ...event(1), event_type: "VM_MIGRATED" },
+      event(2, "Terminated"),
+    ],
+    14400000,
+  );
+  expect(meter.total).toBe(16);
+  expect(meter.items[0].intervals).toHaveLength(1);
+});
+test("offline hosts reject allocations and can be restored after packing", async () => {
+  const v = await create();
+  await move(v.id);
+  await act(v.id, "stop");
+  await q("select rpc_consolidate_hosts()");
+  await q("select rpc_set_host_power('host-2','Online')");
+  expect((await act(v.id, "start")).host_id).toBe("host-2");
+  await expect(
+    q("select rpc_set_host_power('host-2','Powered Off')"),
+  ).rejects.toThrow("empty");
+});

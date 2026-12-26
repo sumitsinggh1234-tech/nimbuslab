@@ -1,3 +1,4 @@
+import { displaySplit } from "../lib/billing";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -52,7 +53,8 @@ const views = {
   Settings,
 };
 type View = keyof typeof views;
-const money = (n: number) => "₹" + n.toFixed(2);
+const money = (n: number) =>
+  "₹" + (Math.round((n + Number.EPSILON) * 100) / 100).toFixed(2);
 const pct = (v: number, m: number) => Math.round((100 * v) / m);
 const date = (time: number | string) =>
   new Date(time).toLocaleString("en-GB", {
@@ -119,7 +121,8 @@ function Console() {
     const index = ++seq.current;
     l(true);
     try {
-      const next = await request("overview");
+      const next: Data = await request("overview");
+      next.tenants.sort((a, b) => a.name.localeCompare(b.name));
       if (index === seq.current) {
         set(next);
         t((old) => old || next.tenants[0]?.id);
@@ -330,12 +333,14 @@ function Console() {
                     }}
                   />
                   <Bar
+                    isAnimationActive={false}
                     dataKey="vCPU"
                     fill="#df945e"
                     radius={[4, 4, 0, 0]}
                     barSize={26}
                   />
                   <Bar
+                    isAnimationActive={false}
                     dataKey="RAM"
                     fill="#a8a7a5"
                     radius={[4, 4, 0, 0]}
@@ -424,7 +429,10 @@ function Console() {
                   <button
                     title="Toggle power"
                     aria-label={"Toggle power " + x.id}
-                    disabled={busy || !!(x.running + x.stopped)}
+                    disabled={
+                      busy ||
+                      (x.status === "Online" && !!(x.running + x.stopped))
+                    }
                     onClick={() =>
                       mutate(
                         "hosts/power",
@@ -569,8 +577,8 @@ function Console() {
           <>
             <div className="stats three">
               {[
-                ["CPU cost", current.cpu],
-                ["RAM cost", current.ram],
+                ["CPU cost", displaySplit(current).cpu],
+                ["RAM cost", displaySplit(current).ram],
                 ["Total bill", current.total],
               ].map(([k, v]) => (
                 <article className="panel" key={k}>
@@ -588,7 +596,8 @@ function Console() {
                     <strong>{vm.name}</strong>
                     <span>{(ms / 1000).toFixed(1)} s</span>
                     <span>
-                      CPU {money(cpu)} · RAM {money(ram)}
+                      CPU {money(displaySplit({ cpu, ram, total }).cpu)} · RAM{" "}
+                      {money(displaySplit({ cpu, ram, total }).ram)}
                     </span>
                     <b>{money(total)}</b>
                   </summary>

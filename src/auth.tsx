@@ -1,3 +1,4 @@
+import { system as s } from "../lib/config/systemParameters";
 import { useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { ArrowRight, Copy, Eye, EyeOff, Terminal } from "lucide-react";
@@ -162,7 +163,9 @@ export function Login() {
           </h1>
           <Cluster />
           <div className="mono text-center text-neutral-400">
-            04 NODES &nbsp; / &nbsp; 96 vCPU &nbsp; / &nbsp; 128 GB RAM
+            {String(s.hosts.length).padStart(2, "0")} NODES &nbsp; / &nbsp;{" "}
+            {s.cpu * s.hosts.length} vCPU &nbsp; / &nbsp;{" "}
+            {s.ram * s.hosts.length} GB RAM
           </div>
         </section>
         <form

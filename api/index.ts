@@ -62,6 +62,19 @@ export default async function handler(
       post = method === "POST",
       patch = method === "PATCH";
     if (path === "health" && get) {
+      if (url.searchParams.get("ready") === "1") {
+        const db = createClient(
+          env.SUPABASE_URL!,
+          env.SUPABASE_SERVICE_ROLE_KEY!,
+          { auth: { persistSession: false } },
+        );
+        const { error, data } = await db
+          .from("system_settings")
+          .select("id")
+          .eq("id", 1)
+          .single();
+        if (error || !data) throw new Failure(503, "Database unavailable.");
+      }
       const commit = (
         env.VERCEL_GIT_COMMIT_SHA ||
         env.GIT_COMMIT_SHA ||
@@ -179,7 +192,7 @@ export default async function handler(
           settings: config,
           tenants,
           vms,
-          events: events.reverse(),
+          events: [...events].reverse(),
           snapshots: snapshots.reverse(),
           groups,
           bills: Object.fromEntries(
@@ -187,7 +200,7 @@ export default async function handler(
               t.id,
               bill(
                 vms.filter((v) => v.tenant_id === t.id),
-                events,
+                events.filter((e) => e.tenant_id === t.id),
                 now,
               ),
             ]),

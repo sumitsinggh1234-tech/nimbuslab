@@ -57,3 +57,23 @@ export function bill(vms: VM[], events: EventRow[], now = Date.now()) {
   });
   return { items, ...cost(cpuMs, ramMs) };
 }
+
+// Distribute any residual paisa to the component with the larger fractional remainder.
+// Retain raw components in API responses so totals across tenants stay exact.
+export function displaySplit({
+  cpu,
+  ram,
+  total,
+}: {
+  cpu: number;
+  ram: number;
+  total: number;
+}) {
+  const a = cpu * 100,
+    b = ram * 100,
+    lo = Math.floor(a),
+    hi = Math.floor(b);
+  const extra = Math.round(total * 100) - lo - hi;
+  const cents = lo + (extra === 2 || (extra === 1 && a - lo >= b - hi) ? 1 : 0);
+  return { cpu: cents / 100, ram: (Math.round(total * 100) - cents) / 100 };
+}

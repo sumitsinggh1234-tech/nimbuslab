@@ -1,0 +1,21 @@
+name: Submission availability
+on:
+  workflow_dispatch:
+  schedule:
+    # 09:15 IST, Dec 27 through Jan 3. The job also checks the year.
+    - cron: '45 3 27-31 12 *'
+    - cron: '45 3 1-3 1 *'
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the production commit, homepage and database during evaluation
+        shell: bash
+        run: |
+          today=$(date -u +%Y%m%d)
+          if [[ "$today" -lt 20261226 || "$today" -gt 20270103 ]]; then exit 0; fi
+          base=https://nimbuslab-two.vercel.app
+          curl --retry 3 -fsS "$base/" | grep -q NimbusLab
+          curl --retry 3 -fsS "$base/health?ready=1" | jq -e --arg sha "${GITHUB_SHA:0:7}" '.problem == 1 and .commit == $sha and (.roll_no | length > 0)'

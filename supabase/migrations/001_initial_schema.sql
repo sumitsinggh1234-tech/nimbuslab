@@ -80,14 +80,14 @@ insert into vm_events(vm_id,tenant_id,event_type,prev_state,new_state,source_hos
 return v;end$$;
 create function rpc_set_host_power(target text,power text) returns void language plpgsql as $$begin
 perform lock_cluster();
-if exists(select from virtual_machines where host_id=target and state in ('Running','Stopped')) then raise exception 'Only empty hosts can change power.';end if;
+if power='Powered Off' and exists(select from virtual_machines where host_id=target and state in ('Running','Stopped')) then raise exception 'Only empty hosts can change power.';end if;
 update hosts set status=power where id=target and status<>power;
 if not found then raise exception 'Invalid host or unchanged power.';end if;
 insert into vm_events(event_type,dest_host,reason) values('HOST_POWER',target,power);
 end$$;
 create function rpc_policy(policy text) returns void language plpgsql as $$begin
 perform lock_cluster();
-update system_settings set allocation_policy=policy,updated_at=clock_timestamp();
+update system_settings set allocation_policy=policy,updated_at=clock_timestamp() where id=1;
 insert into vm_events(event_type,reason) values('POLICY_CHANGED',policy);
 end$$;
 create function rpc_tenant(n text) returns tenants language plpgsql as $$

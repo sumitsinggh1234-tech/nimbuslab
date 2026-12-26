@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks: {
+            react: ["react", "react-dom"],
             charts: ["recharts"],
             supabase: ["@supabase/supabase-js"],
           },
@@ -20,7 +21,10 @@ export default defineConfig(({ mode }) => {
         name: "api",
         configureServer(server) {
           server.middlewares.use((req, res, next) => {
-            if (req.url?.startsWith("/api/") || req.url === "/health")
+            if (
+              req.url?.startsWith("/api/") ||
+              req.url?.split("?")[0] === "/health"
+            )
               void handler(req, res);
             else next();
           });
