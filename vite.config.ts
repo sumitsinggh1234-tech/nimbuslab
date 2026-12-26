@@ -7,10 +7,11 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
-          manualChunks: {
-            react: ["react", "react-dom"],
-            charts: ["recharts"],
-            supabase: ["@supabase/supabase-js"],
+          manualChunks(id) {
+            if (id.includes("/node_modules/@supabase/")) return "supabase";
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id))
+              return "react";
+            if (id.includes("/node_modules/recharts/")) return "charts";
           },
         },
       },
